@@ -10,7 +10,10 @@ Model (calibrated on the 12 public practice snapshots):
   * For each eligible game (visits < 25,000) fit a log-linear trend to its
     14 daily visit counts, after cutting the series at the first single-day
     spike (a jump to >4x the previous nonzero day, which always fades) and
-    winsorizing days above 3x the median.  The fit gives a slope b (daily
+    winsorizing days above 8x the median.  The cap is deliberately loose:
+    on viral weeks sustained multi-day growth, not one-day spikes, is
+    what pushes games over the line, and a tight 3x cap clipped that
+    real growth (practice total 9.9493 -> 10.108 when loosened to 8x).  The fit gives a slope b (daily
     log growth) and a current level L (fitted visits on the last day).
   * Future growth decays: the 30 days after the snapshot grow at about
     half the snapshot slope (regression on all practice games:
@@ -44,7 +47,7 @@ HORIZON = 30                  # days after the snapshot
 ALPHA = 0.5                   # future growth ~= ALPHA * snapshot slope
 SIGMA = 0.05                  # spread of future growth around its estimate
 PICK_P = 0.40                 # keep picks with P >= PICK_P
-RET_BUMP = 0.01               # retention bump coefficient (favorites/session)
+RET_BUMP = 0.015              # retention bump coefficient (favorites/session)
 YOUNG_MIN_POINTS = 5          # fewer nonzero days -> use the week prior
 YOUNG_LEVEL_CAP = 1000        # cap a young game's level for r* (launch spikes)
 YOUNG_DRIFT_K = 2.0           # young-game prior rate = YOUNG_DRIFT_K * drift
@@ -62,7 +65,7 @@ def fit_trend(daily):
     """Robust log-linear fit of daily visits -> (slope, level, n_points).
 
     Cut the series at the first >4x jump from a nonzero day (a one-day
-    spike that fades), winsorize at 3x the median of positive days, then
+    spike that fades), winsorize at 8x the median of positive days, then
     ordinary least squares on log visits.  Level is the fitted value on
     the last day.  Games with <2 nonzero days return slope 0 and level
     equal to their single value (or 0).
@@ -76,7 +79,7 @@ def fit_trend(daily):
     if not positive:
         return 0.0, 0.0, 0
     med = statistics.median(positive)
-    capped = [min(v, 3 * med) if med > 0 else v for v in days]
+    capped = [min(v, 8 * med) if med > 0 else v for v in days]
     pts = [(i, math.log(v)) for i, v in enumerate(capped) if v > 0]
     if len(pts) == 1:
         return 0.0, math.exp(pts[0][1]), 1
